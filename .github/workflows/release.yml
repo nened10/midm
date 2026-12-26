@@ -63,42 +63,34 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
-          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
-          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
-          Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg_tmp -Force
-          $bin = Get-ChildItem -Path ffmpeg_tmp -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
-          Copy-Item -Path $bin.FullName -Destination "src-tauri/binaries/ffmpeg-${{ matrix.target }}.exe" -Force
-          Remove-Item -Recurse -Force ffmpeg.zip, ffmpeg_tmp
-          & "src-tauri/binaries/ffmpeg-${{ matrix.target }}.exe" -version | Select-Object -First 1
+          $dest = "src-tauri/binaries/ffmpeg-${{ matrix.target }}.exe"
+          Invoke-WebRequest -Uri "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64" -OutFile $dest
+          & $dest -version | Select-Object -First 1
 
       - name: ffmpeg sidecar indir (macOS Apple Silicon)
         if: matrix.platform == 'macos-arm64'
         shell: bash
         run: |
           mkdir -p src-tauri/binaries
-          curl -fsSL -o ffmpeg.zip "https://www.osxexperts.net/ffmpeg71arm.zip"
-          unzip -o ffmpeg.zip -d ffmpeg_tmp
-          FF_BIN=$(find ffmpeg_tmp -type f -name ffmpeg | head -n 1)
-          cp "$FF_BIN" "src-tauri/binaries/ffmpeg-${{ matrix.target }}"
-          chmod +x "src-tauri/binaries/ffmpeg-${{ matrix.target }}"
-          rm -rf ffmpeg.zip ffmpeg_tmp
-          "src-tauri/binaries/ffmpeg-${{ matrix.target }}" -version | head -n 1
+          DEST="src-tauri/binaries/ffmpeg-${{ matrix.target }}"
+          curl -fSL -o "$DEST" "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64"
+          chmod +x "$DEST"
+          "$DEST" -version | head -n 1
 
       - name: ffmpeg sidecar indir (macOS Intel)
         if: matrix.platform == 'macos-x64'
         shell: bash
         run: |
           mkdir -p src-tauri/binaries
-          curl -fsSL -o ffmpeg.zip "https://evermeet.cx/ffmpeg/getrelease/zip"
-          unzip -o ffmpeg.zip -d ffmpeg_tmp
-          FF_BIN=$(find ffmpeg_tmp -type f -name ffmpeg | head -n 1)
-          cp "$FF_BIN" "src-tauri/binaries/ffmpeg-${{ matrix.target }}"
-          chmod +x "src-tauri/binaries/ffmpeg-${{ matrix.target }}"
-          rm -rf ffmpeg.zip ffmpeg_tmp
-          "src-tauri/binaries/ffmpeg-${{ matrix.target }}" -version | head -n 1
+          DEST="src-tauri/binaries/ffmpeg-${{ matrix.target }}"
+          curl -fSL -o "$DEST" "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64"
+          chmod +x "$DEST"
+          ls -lh "$DEST"
 
-      - name: Ön yüz kontrolü
-        run: npm run check
+      - name: Ön yüz kontrolü ve derleme
+        run: |
+          npm run check
+          npm run build
 
       - name: Rust testleri (yerel hedef)
         if: matrix.platform != 'macos-x64'

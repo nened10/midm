@@ -498,7 +498,10 @@ pub async fn merge_hls_segments(
 async fn write_concat_list(list_path: &Path, files: &[PathBuf]) -> Result<(), MidmError> {
     let mut content = String::with_capacity(files.len() * 64);
     for f in files {
-        let abs = f.to_string_lossy().replace('\'', "'\\''");
+        let abs = f
+            .to_string_lossy()
+            .replace('\\', "/")
+            .replace('\'', "'\\''");
         content.push_str(&format!("file '{abs}'\n"));
     }
     tokio::fs::write(list_path, content).await?;
