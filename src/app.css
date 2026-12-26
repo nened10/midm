@@ -1,0 +1,335 @@
+:root {
+  color-scheme: light dark;
+
+  --font-heading: 'Fredoka Variable', 'Nunito Variable', system-ui, -apple-system, sans-serif;
+  --font-body: 'Nunito Variable', system-ui, -apple-system, sans-serif;
+
+  /* Raw palette tokens */
+  --bg-light: #f6f8f8;
+  --bg-dark: #11161b;
+  --sidebar-light: #edf3f2;
+  --sidebar-dark: #171e25;
+  --surface-light: #ffffff;
+  --surface-dark: #1c242c;
+  --surface-soft-light: #f2f6f5;
+  --surface-soft-dark: #232d37;
+  --border-light: #dce6e4;
+  --border-dark: #2c3844;
+
+  --text-light: #1c2b2c;
+  --text-dark: #edf2f5;
+  --muted-light: #5c7172;
+  --muted-dark: #93a6b3;
+
+  --accent-light: #208c87;
+  --accent-dark: #54cfc7;
+  --accent-hover-light: #19736f;
+  --accent-hover-dark: #6adbd4;
+  --accent-soft-light: #e2f4f2;
+  --accent-soft-dark: #1b3636;
+  --accent-text-light: #ffffff;
+  --accent-text-dark: #0d2020;
+
+  --danger-light: #c9464a;
+  --danger-dark: #f27c7f;
+  --danger-soft-light: #fdecec;
+  --danger-soft-dark: #3b2023;
+
+  --warn-light: #a86418;
+  --warn-dark: #f0b668;
+  --warn-soft-light: #fdf4e5;
+  --warn-soft-dark: #36291a;
+
+  --success-light: #218259;
+  --success-dark: #61d4a0;
+  --success-soft-light: #e6f6ef;
+  --success-soft-dark: #1a3329;
+
+  /* Resolved semantic tokens with fallback */
+  --bg: var(--bg-light);
+  --sidebar: var(--sidebar-light);
+  --surface: var(--surface-light);
+  --surface-soft: var(--surface-soft-light);
+  --border: var(--border-light);
+  --text: var(--text-light);
+  --muted: var(--muted-light);
+  --accent: var(--accent-light);
+  --accent-hover: var(--accent-hover-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-text: var(--accent-text-light);
+  --danger: var(--danger-light);
+  --danger-soft: var(--danger-soft-light);
+  --warn: var(--warn-light);
+  --warn-soft: var(--warn-soft-light);
+  --success: var(--success-light);
+  --success-soft: var(--success-soft-light);
+  --track: #e1ecea;
+  --shadow: 0 2px 12px rgb(20 42 42 / 0.05);
+  --shadow-lg: 0 12px 32px rgb(20 42 42 / 0.14);
+
+  @media (prefers-color-scheme: dark) {
+    --bg: var(--bg-dark);
+    --sidebar: var(--sidebar-dark);
+    --surface: var(--surface-dark);
+    --surface-soft: var(--surface-soft-dark);
+    --border: var(--border-dark);
+    --text: var(--text-dark);
+    --muted: var(--muted-dark);
+    --accent: var(--accent-dark);
+    --accent-hover: var(--accent-hover-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --accent-text: var(--accent-text-dark);
+    --danger: var(--danger-dark);
+    --danger-soft: var(--danger-soft-dark);
+    --warn: var(--warn-dark);
+    --warn-soft: var(--warn-soft-dark);
+    --success: var(--success-dark);
+    --success-soft: var(--success-soft-dark);
+    --track: #26333e;
+    --shadow: 0 2px 14px rgb(0 0 0 / 0.25);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.45);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-soft: light-dark(var(--surface-soft-light), var(--surface-soft-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+    --danger: light-dark(var(--danger-light), var(--danger-dark));
+    --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
+    --warn: light-dark(var(--warn-light), var(--warn-dark));
+    --warn-soft: light-dark(var(--warn-soft-light), var(--warn-soft-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --success-soft: light-dark(var(--success-soft-light), var(--success-soft-dark));
+    --track: light-dark(#e1ecea, #26333e);
+    --shadow: light-dark(0 2px 12px rgb(20 42 42 / 0.05), 0 2px 14px rgb(0 0 0 / 0.25));
+    --shadow-lg: light-dark(0 12px 32px rgb(20 42 42 / 0.14), 0 16px 40px rgb(0 0 0 / 0.45));
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--accent);
+  scrollbar-color: light-dark(#9bb2b0, #465766) transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  height: 100%;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Native <dialog> modal polish */
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  box-shadow: var(--shadow-lg);
+  max-width: 480px;
+  width: calc(100% - 32px);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgb(10 18 22 / 0.45);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: midm-pop 0.18s ease-out;
+  }
+}
+
+@keyframes midm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes midm-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-enter {
+  animation: midm-fade-up 0.22s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-enter {
+    animation: none;
+  }
+}
+
+/* Common buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 14px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-soft {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-soft:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  padding: 7px;
+  border-radius: 11px;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.btn-ghost.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Legacy scrollbar fallback */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #8aa3a1;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
