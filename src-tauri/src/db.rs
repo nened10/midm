@@ -58,6 +58,7 @@ impl Database {
                 hls_done_segments INTEGER NOT NULL DEFAULT 0,
                 hls_variant_label TEXT,
                 hls_audio_url TEXT,
+                hls_subtitles_json TEXT,
                 error_message TEXT,
                 retry_count INTEGER NOT NULL DEFAULT 0,
                 speed_bps INTEGER NOT NULL DEFAULT 0,
@@ -75,6 +76,8 @@ impl Database {
             );
             ",
         )?;
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 
@@ -87,6 +90,8 @@ impl Database {
              WHERE status IN ('downloading', 'merging')",
             params![now],
         )?;
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 
@@ -96,13 +101,13 @@ impl Database {
             "INSERT INTO downloads (
                 id, url, title, filename, save_path, temp_path, kind, status,
                 downloaded_bytes, total_bytes, accept_ranges, etag, last_modified,
-                hls_total_segments, hls_done_segments, hls_variant_label, hls_audio_url,
+                hls_total_segments, hls_done_segments, hls_variant_label, hls_audio_url, hls_subtitles_json,
                 error_message, retry_count, speed_bps, created_at, updated_at, completed_at
             ) VALUES (
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
                 ?9, ?10, ?11, ?12, ?13,
-                ?14, ?15, ?16, ?17,
-                ?18, ?19, ?20, ?21, ?22, ?23
+                ?14, ?15, ?16, ?17, ?18,
+                ?19, ?20, ?21, ?22, ?23, ?24
             )",
             params![
                 item.id,
@@ -122,6 +127,7 @@ impl Database {
                 item.hls_done_segments as i64,
                 item.hls_variant_label,
                 item.hls_audio_url,
+                item.hls_subtitles_json,
                 item.error_message,
                 item.retry_count as i64,
                 item.speed_bps as i64,
@@ -130,6 +136,8 @@ impl Database {
                 item.completed_at,
             ],
         )?;
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 
@@ -153,11 +161,12 @@ impl Database {
                 hls_done_segments = ?15,
                 hls_variant_label = ?16,
                 hls_audio_url = ?17,
-                error_message = ?18,
-                retry_count = ?19,
-                speed_bps = ?20,
-                updated_at = ?21,
-                completed_at = ?22
+                hls_subtitles_json = ?18,
+                error_message = ?19,
+                retry_count = ?20,
+                speed_bps = ?21,
+                updated_at = ?22,
+                completed_at = ?23
              WHERE id = ?1",
             params![
                 item.id,
@@ -177,6 +186,7 @@ impl Database {
                 item.hls_done_segments as i64,
                 item.hls_variant_label,
                 item.hls_audio_url,
+                item.hls_subtitles_json,
                 item.error_message,
                 item.retry_count as i64,
                 item.speed_bps as i64,
@@ -184,6 +194,8 @@ impl Database {
                 item.completed_at,
             ],
         )?;
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 
@@ -245,6 +257,8 @@ impl Database {
     pub fn delete_download(&self, id: &str) -> Result<(), MidmError> {
         let conn = self.conn.lock().expect("db mutex poisoned");
         conn.execute("DELETE FROM downloads WHERE id = ?1", params![id])?;
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 
@@ -303,6 +317,8 @@ impl Database {
                 params![k, v],
             )?;
         }
+        // Eski veritabanları için güvenli sütun geçişi
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN hls_subtitles_json TEXT", []);
         Ok(())
     }
 }
@@ -330,6 +346,7 @@ fn row_to_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<DownloadItem> {
         hls_done_segments: row.get::<_, i64>("hls_done_segments")?.max(0) as u32,
         hls_variant_label: row.get("hls_variant_label")?,
         hls_audio_url: row.get("hls_audio_url")?,
+        hls_subtitles_json: row.get("hls_subtitles_json").ok().flatten(),
         error_message: row.get("error_message")?,
         retry_count: row.get::<_, i64>("retry_count")?.max(0) as u32,
         speed_bps: row.get::<_, i64>("speed_bps")?.max(0) as u64,

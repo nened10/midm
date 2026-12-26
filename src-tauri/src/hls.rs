@@ -6,7 +6,14 @@ use tokio::process::Command;
 use url::Url;
 
 use crate::error::MidmError;
-use crate::models::HlsVariant;
+use crate::models::{HlsTrack, HlsVariant};
+
+#[derive(Debug, Clone)]
+pub struct MasterPlaylist {
+    pub variants: Vec<HlsVariant>,
+    pub audio_tracks: Vec<HlsTrack>,
+    pub subtitle_tracks: Vec<HlsTrack>,
+}
 
 #[derive(Debug, Clone)]
 pub struct MediaPlaylist {
@@ -74,6 +81,10 @@ pub fn detect_drm(manifest: &str) -> Option<String> {
 }
 
 pub fn parse_master_playlist(base_url: &str, content: &str) -> Vec<HlsVariant> {
+    parse_master_playlist_full(base_url, content).variants
+}
+
+pub fn parse_master_playlist_full(base_url: &str, content: &str) -> MasterPlaylist {
     let base = Url::parse(base_url).ok();
     let resolve = |raw: &str| -> String {
         if let Some(ref b) = base {
@@ -83,26 +94,59 @@ pub fn parse_master_playlist(base_url: &str, content: &str) -> Vec<HlsVariant> {
         }
     };
 
-    // Ses akışlarını grup kimliğine göre topla
+    // Ses ve altyazı akışlarını topla
     let mut audio_groups: HashMap<String, String> = HashMap::new();
     let mut audio_defaults: HashMap<String, bool> = HashMap::new();
+    let mut audio_tracks: Vec<HlsTrack> = Vec::new();
+    let mut subtitle_tracks: Vec<HlsTrack> = Vec::new();
 
     for raw_line in content.lines() {
         let line = raw_line.trim();
         if let Some(rest) = line.strip_prefix("#EXT-X-MEDIA:") {
             let attrs = parse_attributes(rest);
-            if attrs.get("TYPE").map(|t| t.eq_ignore_ascii_case("AUDIO")).unwrap_or(false) {
-                if let (Some(group), Some(uri)) = (attrs.get("GROUP-ID"), attrs.get("URI")) {
-                    let is_default = attrs
-                        .get("DEFAULT")
-                        .map(|v| v.eq_ignore_ascii_case("YES"))
-                        .unwrap_or(false);
-                    let already_default = audio_defaults.get(group).copied().unwrap_or(false);
-                    if !audio_groups.contains_key(group) || (is_default && !already_default) {
-                        audio_groups.insert(group.clone(), resolve(uri));
-                        audio_defaults.insert(group.clone(), is_default);
-                    }
+            let media_type = attrs
+                .get("TYPE")
+                .map(|t| t.to_uppercase())
+                .unwrap_or_default();
+            let Some(uri) = attrs.get("URI") else {
+                continue;
+            };
+            let group_id = attrs.get("GROUP-ID").cloned().unwrap_or_default();
+            let language = attrs.get("LANGUAGE").cloned();
+            let name = attrs.get("NAME").cloned();
+            let is_default = attrs
+                .get("DEFAULT")
+                .map(|v| v.eq_ignore_ascii_case("YES"))
+                .unwrap_or(false);
+            let label = match (name, language.as_deref()) {
+                (Some(n), Some(lang)) if !n.eq_ignore_ascii_case(lang) => format!("{n} ({lang})"),
+                (Some(n), _) => n,
+                (None, Some(lang)) => lang.to_string(),
+                (None, None) => "Varsayılan".to_string(),
+            };
+            let resolved = resolve(uri);
+
+            if media_type == "AUDIO" {
+                let already_default = audio_defaults.get(&group_id).copied().unwrap_or(false);
+                if !audio_groups.contains_key(&group_id) || (is_default && !already_default) {
+                    audio_groups.insert(group_id.clone(), resolved.clone());
+                    audio_defaults.insert(group_id.clone(), is_default);
                 }
+                audio_tracks.push(HlsTrack {
+                    url: resolved,
+                    label,
+                    language,
+                    group_id,
+                    is_default,
+                });
+            } else if media_type == "SUBTITLES" {
+                subtitle_tracks.push(HlsTrack {
+                    url: resolved,
+                    label,
+                    language,
+                    group_id,
+                    is_default,
+                });
             }
         }
     }
@@ -168,7 +212,66 @@ pub fn parse_master_playlist(base_url: &str, content: &str) -> Vec<HlsVariant> {
             .cmp(&a.height.unwrap_or(0))
             .then_with(|| b.bandwidth.cmp(&a.bandwidth))
     });
-    variants
+    MasterPlaylist {
+        variants,
+        audio_tracks,
+        subtitle_tracks,
+    }
+}
+
+/// Parçalı WebVTT segmentlerini tek bir temiz WebVTT dosyasına birleştirir.
+pub fn merge_webvtt_segments(segments: &[String]) -> String {
+    let mut out = String::from("WEBVTT\n\n");
+    for seg in segments {
+        let mut skipping_header = true;
+        for raw_line in seg.lines() {
+            let line = raw_line.trim_end_matches('\r');
+            if skipping_header {
+                let trimmed = line.trim();
+                if trimmed.is_empty()
+                    || trimmed.starts_with("WEBVTT")
+                    || trimmed.starts_with("X-TIMESTAMP-MAP")
+                    || trimmed.starts_with("NOTE")
+                {
+                    continue;
+                }
+                skipping_header = false;
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+        if !out.ends_with("\n\n") {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+pub async fn convert_vtt_to_srt(
+    ffmpeg_path: &Path,
+    vtt_path: &Path,
+    srt_path: &Path,
+) -> Result<(), MidmError> {
+    let tmp = srt_path.with_extension("srt.tmp");
+    let out = Command::new(ffmpeg_path)
+        .arg("-y")
+        .arg("-hide_banner")
+        .arg("-loglevel")
+        .arg("error")
+        .arg("-i")
+        .arg(vtt_path)
+        .arg(&tmp)
+        .output()
+        .await
+        .map_err(|e| MidmError::Ffmpeg(format!("Altyazı dönüştürülemedi: {e}")))?;
+
+    if !out.status.success() {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(MidmError::Ffmpeg(stderr.trim().to_string()));
+    }
+    tokio::fs::rename(&tmp, srt_path).await?;
+    Ok(())
 }
 
 pub fn parse_media_playlist(base_url: &str, content: &str) -> Result<MediaPlaylist, MidmError> {

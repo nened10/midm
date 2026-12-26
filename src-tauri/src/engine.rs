@@ -40,46 +40,48 @@ pub async fn probe_url(client: &Client, raw_url: &str) -> Result<ProbeResult, Mi
     let head_res = client.head(&url).send().await;
     match head_res {
         Ok(res) if res.status().is_success() => {
-            let content_type = res
-                .headers()
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_string);
+    let content_type = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
 
-            if content_type
-                .as_deref()
-                .map(|ct| ct.to_lowercase().contains("mpegurl"))
-                .unwrap_or(false)
-            {
-                return probe_hls(client, &url).await;
-            }
+    if content_type
+        .as_deref()
+        .map(|ct| ct.to_lowercase().contains("mpegurl"))
+        .unwrap_or(false)
+    {
+        return probe_hls(client, &url).await;
+    }
 
-            let accept_ranges = res
-                .headers()
-                .get(header::ACCEPT_RANGES)
-                .and_then(|v| v.to_str().ok())
-                .map(|v| v.eq_ignore_ascii_case("bytes"))
-                .unwrap_or(false);
-            let total_bytes = res
-                .headers()
-                .get(header::CONTENT_LENGTH)
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.parse::<u64>().ok());
-            let filename = http::extract_filename(&url, Some(&res), None);
-            let title = filename.clone();
+    let accept_ranges = res
+        .headers()
+        .get(header::ACCEPT_RANGES)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
+    let total_bytes = res
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    let filename = http::extract_filename(&url, Some(&res), None);
+    let title = filename.clone();
 
-            return Ok(ProbeResult {
-                url,
-                title,
-                filename,
-                kind: DownloadKind::Direct,
-                total_bytes,
-                accept_ranges,
-                content_type,
-                is_drm: false,
-                drm_reason: None,
-                variants: Vec::new(),
-            });
+    return Ok(ProbeResult {
+        url,
+        title,
+        filename,
+        kind: DownloadKind::Direct,
+        total_bytes,
+        accept_ranges,
+        content_type,
+        is_drm: false,
+        drm_reason: None,
+        variants: Vec::new(),
+        audio_tracks: Vec::new(),
+        subtitle_tracks: Vec::new(),
+    });
         }
         Err(e) if http::is_transient_reqwest_error(&e) => {
             return Err(MidmError::Network(e.to_string()));
@@ -159,6 +161,8 @@ pub async fn probe_url(client: &Client, raw_url: &str) -> Result<ProbeResult, Mi
         is_drm: false,
         drm_reason: None,
         variants: Vec::new(),
+        audio_tracks: Vec::new(),
+        subtitle_tracks: Vec::new(),
     })
 }
 
@@ -210,22 +214,29 @@ async fn probe_hls(client: &Client, url: &str) -> Result<ProbeResult, MidmError>
             is_drm: true,
             drm_reason: Some(reason),
             variants: Vec::new(),
+            audio_tracks: Vec::new(),
+            subtitle_tracks: Vec::new(),
         });
     }
 
-    let variants = if body.contains("#EXT-X-STREAM-INF:") {
-        hls::parse_master_playlist(url, &body)
+    let (variants, audio_tracks, subtitle_tracks) = if body.contains("#EXT-X-STREAM-INF:") {
+        let master = hls::parse_master_playlist_full(url, &body);
+        (master.variants, master.audio_tracks, master.subtitle_tracks)
     } else {
-        vec![crate::models::HlsVariant {
-            url: url.to_string(),
-            label: "Varsayılan".to_string(),
-            resolution: None,
-            width: None,
-            height: None,
-            bandwidth: 0,
-            codecs: None,
-            audio_url: None,
-        }]
+        (
+            vec![crate::models::HlsVariant {
+                url: url.to_string(),
+                label: "Varsayılan".to_string(),
+                resolution: None,
+                width: None,
+                height: None,
+                bandwidth: 0,
+                codecs: None,
+                audio_url: None,
+            }],
+            Vec::new(),
+            Vec::new(),
+        )
     };
 
     Ok(ProbeResult {
@@ -239,6 +250,8 @@ async fn probe_hls(client: &Client, url: &str) -> Result<ProbeResult, MidmError>
         is_drm: false,
         drm_reason: None,
         variants,
+        audio_tracks,
+        subtitle_tracks,
     })
 }
 
@@ -671,6 +684,63 @@ where
     )
     .await?;
 
+    // Seçili HLS altyazılarını videonun yanına (.srt veya .vtt) indir
+    if let Some(ref subs_json) = item.hls_subtitles_json {
+        if let Ok(sub_tracks) = serde_json::from_str::<Vec<crate::models::HlsTrack>>(subs_json) {
+            let video_path = PathBuf::from(&item.save_path);
+            let parent = video_path.parent().unwrap_or_else(|| Path::new("."));
+            let stem = video_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("video");
+            let multi = sub_tracks.len() > 1;
+
+            for (idx, sub) in sub_tracks.iter().enumerate() {
+                check_control(&ctx.control_rx)?;
+                let lang_part = sub
+                    .language
+                    .as_deref()
+                    .map(http::sanitize_filename)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| {
+                        let cleaned = http::sanitize_filename(&sub.label);
+                        if cleaned.is_empty() {
+                            format!("sub{}", idx + 1)
+                        } else {
+                            cleaned
+                        }
+                    });
+                let base_name = if multi || !lang_part.is_empty() {
+                    format!("{stem}.{lang_part}")
+                } else {
+                    stem.to_string()
+                };
+
+                if let Ok(content) =
+                    download_subtitle_text(&ctx.client, &sub.url, ctx.max_retries, &ctx.control_rx).await
+                {
+                    let lower_url = sub.url.split('?').next().unwrap_or("").to_lowercase();
+                    if lower_url.ends_with(".srt") {
+                        let srt_path = parent.join(format!("{base_name}.srt"));
+                        let _ = fs::write(&srt_path, content).await;
+                    } else {
+                        let vtt_path = temp_dir.join(format!("sub_{idx}.vtt"));
+                        let srt_path = parent.join(format!("{base_name}.srt"));
+                        if fs::write(&vtt_path, &content).await.is_ok() {
+                            if hls::convert_vtt_to_srt(&ffmpeg_path, &vtt_path, &srt_path)
+                                .await
+                                .is_err()
+                            {
+                                let fallback_vtt = parent.join(format!("{base_name}.vtt"));
+                                let _ = fs::write(&fallback_vtt, content).await;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     let final_size = fs::metadata(&item.save_path)
         .await
         .map(|m| m.len())
@@ -679,6 +749,25 @@ where
     item.total_bytes = Some(final_size);
     let _ = fs::remove_dir_all(&temp_dir).await;
     Ok(())
+}
+
+async fn download_subtitle_text(
+    client: &Client,
+    url: &str,
+    max_retries: u32,
+    control_rx: &watch::Receiver<ControlState>,
+) -> Result<String, MidmError> {
+    let body = fetch_text_polite(client, url, max_retries, control_rx).await?;
+    if !hls::is_hls_manifest(None, &body) {
+        return Ok(body);
+    }
+    let playlist = hls::parse_media_playlist(url, &body)?;
+    let mut parts = Vec::with_capacity(playlist.segments.len());
+    for seg_url in &playlist.segments {
+        let seg_text = fetch_text_polite(client, seg_url, max_retries, control_rx).await?;
+        parts.push(seg_text);
+    }
+    Ok(hls::merge_webvtt_segments(&parts))
 }
 
 async fn fetch_text_polite(

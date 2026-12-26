@@ -155,6 +155,11 @@ impl QueueManager {
             hls_done_segments: 0,
             hls_variant_label: req.variant_label,
             hls_audio_url: req.audio_url,
+            hls_subtitles_json: if req.subtitles.is_empty() {
+                None
+            } else {
+                serde_json::to_string(&req.subtitles).ok()
+            },
             error_message: None,
             retry_count: 0,
             speed_bps: 0,

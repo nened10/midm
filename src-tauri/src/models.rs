@@ -85,6 +85,7 @@ pub struct DownloadItem {
     pub hls_done_segments: u32,
     pub hls_variant_label: Option<String>,
     pub hls_audio_url: Option<String>,
+    pub hls_subtitles_json: Option<String>,
     pub error_message: Option<String>,
     pub retry_count: u32,
     pub speed_bps: u64,
@@ -108,6 +109,16 @@ pub struct HlsVariant {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct HlsTrack {
+    pub url: String,
+    pub label: String,
+    pub language: Option<String>,
+    pub group_id: String,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProbeResult {
     pub url: String,
     pub title: String,
@@ -119,6 +130,8 @@ pub struct ProbeResult {
     pub is_drm: bool,
     pub drm_reason: Option<String>,
     pub variants: Vec<HlsVariant>,
+    pub audio_tracks: Vec<HlsTrack>,
+    pub subtitle_tracks: Vec<HlsTrack>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -155,6 +168,8 @@ pub struct EnqueueRequest {
     pub variant_url: Option<String>,
     pub variant_label: Option<String>,
     pub audio_url: Option<String>,
+    #[serde(default)]
+    pub subtitles: Vec<HlsTrack>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -67,6 +67,7 @@ fn make_direct_item(url: String, dir: &std::path::Path, filename: &str) -> Downl
         hls_done_segments: 0,
         hls_variant_label: None,
         hls_audio_url: None,
+        hls_subtitles_json: None,
         error_message: None,
         retry_count: 0,
         speed_bps: 0,
@@ -250,6 +251,7 @@ async fn direct_download_detects_disconnect_and_queue_auto_resumes() {
             variant_url: None,
             variant_label: None,
             audio_url: None,
+            subtitles: Vec::new(),
         })
         .unwrap();
 
@@ -586,6 +588,7 @@ async fn queue_enforces_default_concurrency_of_one() {
                 variant_url: None,
                 variant_label: None,
                 audio_url: None,
+                subtitles: Vec::new(),
             })
             .unwrap();
     }
@@ -729,4 +732,34 @@ fn speed_tracker_and_eta_are_realistic() {
     assert_eq!(eta, Some(4));
     assert_eq!(engine::compute_eta(1_000_000, Some(1_000_000), 250_000), None);
     assert_eq!(engine::compute_eta(500, Some(1_000), 0), None);
+}
+
+#[test]
+fn hls_parses_audio_subtitles_and_merges_webvtt() {
+    let master = "\
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Türkçe\",LANGUAGE=\"tr\",DEFAULT=YES,URI=\"audio/tr.m3u8\"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=NO,URI=\"audio/en.m3u8\"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Türkçe\",LANGUAGE=\"tr\",DEFAULT=YES,URI=\"subs/tr.m3u8\"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=NO,URI=\"subs/en.m3u8\"
+#EXT-X-STREAM-INF:BANDWIDTH=3200000,RESOLUTION=1920x1080,AUDIO=\"aud\",SUBTITLES=\"subs\"
+1080p/index.m3u8
+";
+    let parsed = hls::parse_master_playlist_full("https://cdn.example.com/film/master.m3u8", master);
+    assert_eq!(parsed.audio_tracks.len(), 2);
+    assert_eq!(parsed.audio_tracks[0].language.as_deref(), Some("tr"));
+    assert_eq!(parsed.subtitle_tracks.len(), 2);
+    assert_eq!(
+        parsed.subtitle_tracks[0].url,
+        "https://cdn.example.com/film/subs/tr.m3u8"
+    );
+    assert_eq!(parsed.subtitle_tracks[1].language.as_deref(), Some("en"));
+
+    let seg1 = "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:00:01.000 --> 00:00:03.000\nMerhaba dünya\n";
+    let seg2 = "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:180000,LOCAL:00:00:02.000\n\n00:00:04.000 --> 00:00:06.000\nİkinci satır\n";
+    let merged = hls::merge_webvtt_segments(&[seg1.to_string(), seg2.to_string()]);
+    assert_eq!(merged.matches("WEBVTT").count(), 1);
+    assert!(!merged.contains("X-TIMESTAMP-MAP"));
+    assert!(merged.contains("Merhaba dünya"));
+    assert!(merged.contains("İkinci satır"));
 }

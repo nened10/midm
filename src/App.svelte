@@ -4,6 +4,7 @@
   import { isActiveStatus } from './lib/format';
   import type {
     DownloadItem,
+    HlsTrack,
     HlsVariant,
     ProbeResult,
     Settings,
@@ -133,7 +134,12 @@
         return;
       }
 
-      if (probe.kind === 'hls' && probe.variants.length > 1) {
+      if (
+        probe.kind === 'hls' &&
+        (probe.variants.length > 1 ||
+          probe.audioTracks.length > 1 ||
+          probe.subtitleTracks.length > 0)
+      ) {
         pendingProbe = probe;
         return;
       }
@@ -147,6 +153,7 @@
         variantUrl: first?.url,
         variantLabel: first?.label,
         audioUrl: first?.audioUrl ?? undefined,
+        subtitles: [],
       });
       urlInput = '';
       activeView = 'active';
@@ -157,7 +164,12 @@
     }
   }
 
-  async function handleSelectVariant(variant: HlsVariant, filename: string) {
+  async function handleSelectVariant(
+    variant: HlsVariant,
+    filename: string,
+    audioUrl: string | undefined,
+    subtitles: HlsTrack[]
+  ) {
     if (!pendingProbe) return;
     const probe = pendingProbe;
     pendingProbe = null;
@@ -169,7 +181,8 @@
         kind: 'hls',
         variantUrl: variant.url,
         variantLabel: variant.label,
-        audioUrl: variant.audioUrl ?? undefined,
+        audioUrl,
+        subtitles,
       });
       urlInput = '';
       activeView = 'active';
@@ -275,7 +288,7 @@
           <input
             type="url"
             bind:value={urlInput}
-            placeholder="Video bağlantısını yapıştır (.mp4, .mkv, .webm veya .m3u8)"
+            placeholder="Video veya altyazı bağlantısı (.mp4, .mkv, .webm, .m3u8, .srt, .vtt)"
             aria-label="Video bağlantısı"
             disabled={probing}
           />
@@ -376,7 +389,8 @@
 
 <QualityModal
   probe={pendingProbe}
-  onSelect={(v, name) => void handleSelectVariant(v, name)}
+  onSelect={(v, name, audioUrl, subs) =>
+    void handleSelectVariant(v, name, audioUrl, subs)}
   onClose={() => (pendingProbe = null)}
 />
 

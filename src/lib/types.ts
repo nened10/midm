@@ -28,6 +28,7 @@ export interface DownloadItem {
   hlsDoneSegments: number;
   hlsVariantLabel: string | null;
   hlsAudioUrl: string | null;
+  hlsSubtitlesJson: string | null;
   errorMessage: string | null;
   retryCount: number;
   speedBps: number;
@@ -47,6 +48,14 @@ export interface HlsVariant {
   audioUrl: string | null;
 }
 
+export interface HlsTrack {
+  url: string;
+  label: string;
+  language: string | null;
+  groupId: string;
+  isDefault: boolean;
+}
+
 export interface ProbeResult {
   url: string;
   title: string;
@@ -58,6 +67,8 @@ export interface ProbeResult {
   isDrm: boolean;
   drmReason: string | null;
   variants: HlsVariant[];
+  audioTracks: HlsTrack[];
+  subtitleTracks: HlsTrack[];
 }
 
 export interface Settings {
@@ -77,6 +88,7 @@ export interface EnqueueRequest {
   variantUrl?: string;
   variantLabel?: string;
   audioUrl?: string;
+  subtitles?: HlsTrack[];
 }
 
 export interface ProxyTestResult {
